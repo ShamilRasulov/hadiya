@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e8175d">
+<title>Hadiya: торты и десерты в Навои</title>
+<meta name="description" content="Соберите свой торт и закажите десерты, выпечку и салаты. Кондитерская Hadiya, Навои.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Jost:wght@400;500;600&family=Marck+Script&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="gift" hidden>
+  <button id="giftBtn" type="button">
+    <span class="petals" aria-hidden="true"></span>
+    <svg viewBox="0 0 220 230" aria-hidden="true">
+      <g class="base"><rect x="32" y="104" width="156" height="104" rx="8" fill="#ffb81c"/><rect x="98" y="104" width="24" height="104" fill="#1b2a8c"/></g>
+      <g class="lid"><rect x="20" y="74" width="180" height="38" rx="8" fill="#ffcb52"/><rect x="98" y="74" width="24" height="38" fill="#24369f"/>
+        <path d="M110 74C84 34 44 32 48 58C50 76 88 78 110 74C132 78 170 76 172 58C176 32 136 34 110 74Z" fill="#1b2a8c"/>
+        <path d="M100 68C84 48 62 44 62 57M120 68C136 48 158 44 158 57" fill="none" stroke="#7384dd" stroke-width="4" stroke-linecap="round"/><circle cx="110" cy="72" r="10" fill="#24369f"/></g>
+    </svg>
+    <span class="giftName">Hadiya</span>
+    <span id="giftHint"></span>
+  </button>
+</div>
+
+<script src="data.js"></script>
+<script src="cake.js"></script>
+<script src="app.js"></script>
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}</script>
+<script type="module" src="cake3d.js"></script>
+</body>
+</html>
