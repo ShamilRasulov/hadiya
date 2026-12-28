@@ -112,7 +112,7 @@
       <h3>${t("fill")}</h3><div class="pick">${D.fills.map((c, n) => `<button data-set="fill" data-v="${n}" ${on(d.fill === n)}>${drawSlice(n)}${cap(L(c))}</button>`).join("")}</div>
       <div data-free><h3>${t("cream")}</h3><div class="pick">${D.creams.map((c, n) => `<button data-set="cream" data-v="${n}" ${on(d.cream === n)}><img src="cream${n}.webp" alt="" width="38" height="38">${cap(L(c))}</button>`).join("")}</div>
       <h3>${t("decor")}</h3><div class="pick">${Object.entries(D.decor).map(([k, v]) => `<button data-dec="${k}" ${on(d.decor.includes(k))}>${cap(L(v))}</button>`).join("")}</div></div>
-      <h3><label for="txt">${t("text")}</label></h3><input class="field" id="txt" maxlength="40" value="${esc(d.text)}" placeholder="${t("textPh")}" autocomplete="off" enterkeyhint="done">
+      <h3><label for="txt">${t("text")}</label></h3><input class="field" id="txt" maxlength="60" value="${esc(d.text)}" placeholder="${t("textPh")}" autocomplete="off" enterkeyhint="done">
       <div class="pick where" role="group" aria-label="${t("text")}"><button data-place="up">${WHERE.up}${t("up")}</button><button data-place="side">${WHERE.side}${t("side")}</button></div>
       <h3>${t("size")}</h3><div class="pick">${D.sizes.map((c, n) => `<button data-set="size" data-v="${n}" ${on(d.size === n)}>${cap(L(c))}</button>`).join("")}</div>
       <p class="hint">${t("note")}</p></div><div class="foot"><button class="main wide" data-take>${t("toCart")}</button></div>`);
@@ -202,8 +202,9 @@
     else if ("take" in x) { S.draft.text = S.draft.text.trim(); S.cake = S.draft; save(); buzz("ok"); go("order"); }
     else if ("send" in x) send();
   });
+  let typing = 0;
   document.addEventListener("input", e => {
-    if (e.target.id === "txt") { S.draft.text = e.target.value; paint("text"); }
+    if (e.target.id === "txt") { S.draft.text = e.target.value; clearTimeout(typing); typing = setTimeout(() => { if (S.view === "maker") paint("text"); }, 150); }
     if (e.target.id === "date") { S.date = e.target.value; document.getElementById("err").textContent = S.err = ""; }
     if (e.target.id === "time") S.time = e.target.value;
     if (e.target.id === "note") S.note = e.target.value;

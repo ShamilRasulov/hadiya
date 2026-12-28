@@ -24,22 +24,42 @@ function slots(n, text) {
   const s = [0, 0, .86, .8, .72, .66, .6, .56, .52, .5, .48, .46][n], mid = n > 5, m = mid ? n - 1 : n;
   return Array.from({ length: n }, (_, i) => mid && i === n - 1 ? [0, 0, s] : [Math.sin(i / m * Math.PI * 2 + (n === 2 ? Math.PI / 2 : 0)) * (n < 4 ? .46 : .6), Math.cos(i / m * Math.PI * 2 + (n === 2 ? Math.PI / 2 : 0)) * (n < 4 ? .42 : .58), s]);
 }
-// надпись кремом: сама делится на строки и ищет самое просторное место между украшениями (stop: круги x, y, r в долях радиуса)
-function write(c, w, text, light, stop, lim = 1) {
-  const words = text.trim().split(/\s+/), R = w / 2; let best = null;
-  c.font = '100px "Marck Script", cursive'; const wide = s => c.measureText(s).width / 100;
-  for (let n = 1; n <= Math.min(5, words.length); n++) {
-    const rows = [], left = [...words];
-    for (let r = n; r > 0; r--) { const goal = left.join(" ").length / r; let row = left.shift(); while (left.length >= r && (row + " " + left[0]).length <= goal + 2) row += " " + left.shift(); if (r === 1 && left.length) row += " " + left.splice(0).join(" "); rows.push(row); }
-    if (n > 1 && rows.some(x => x.length < 2)) continue;
-    const ws = rows.map(wide);
-    for (const mid of stop.length ? [0, .08, .16, .24, .32, .4] : [0]) for (let size = 340; size > (best ? best.size * 1.1 : 30); size -= 6) {
-      const fits = ws.every((x, i) => { const y = (i - (n - 1) / 2) * size * .86 / R + mid, hx = x * size / 2 / R, hy = size * .36 / R; return Math.hypot(hx, Math.abs(y) + hy * .7) < .97 * lim && stop.every(([a, b, q]) => Math.hypot(Math.max(0, Math.abs(a) - hx), Math.max(0, Math.abs(b - y) - hy)) > q); });
-      if (fits) { best = { size, rows, mid }; break; }
-    }
+// готовые дизайны, где украшения только сзади: докуда они спускаются при x = -1, -0.75 ... 1 (y в долях радиуса, вниз — плюс)
+const ROOF = { A: [0, -.2, -.34, -.44, -.44, -.42, -.34, -.2, -.05], B: [-.05, -.2, -.28, -.28, -.4, -.35, -.35, -.25, -.2], C: [.05, -.02, -.2, -.3, -.3, -.28, -.15, -.02, .05],
+  G: [.3, .28, -.2, -.46, -.58, -.6, -.68, -.75, -.8], H: [-.08, -.2, -.4, -.62, -.68, -.62, -.5, -.25, -.15], I: [-.05, -.1, -.32, -.48, -.52, -.48, -.3, -.1, 0],
+  K: [-.05, -.08, -.1, -.3, -.35, -.32, -.25, -.08, 0], L: [-.2, -.22, -.28, -.38, -.4, -.38, -.32, -.22, -.2], N: [-.2, -.2, -.16, -.18, -.2, -.16, -.16, -.2, -.2],
+  O: [-.15, -.15, -.22, -.25, -.35, -.22, -.22, -.15, -.15], P: [0, -.15, -.4, -.52, -.52, -.48, -.35, -.12, 0], Q: [-.35, -.36, -.38, -.4, -.55, -.4, -.38, -.38, -.4] };
+// надпись кремом: берёт самый крупный размер, при котором все строки помещаются на свободное место.
+// stop: круги украшений [x, y, r], roof: нижний край украшений сзади, lim: радиус ровного места
+function write(c, w, text, light, stop, lim = 1, roof = null) {
+  const words = text.trim().split(/\s+/).flatMap(x => x.length > 18 ? x.match(/.{1,14}/g).map((p, i, a) => i < a.length - 1 ? p + "-" : p) : [x]), R = w / 2, N = 40;
+  c.font = '100px "Marck Script", cursive'; const memo = {}, wide = s => memo[s] || (memo[s] = c.measureText(s).width / 100 + .12);
+  const shut = Array.from({ length: N + 1 }, (_, i) => { const x = i / N * 2 - 1, k = (x + 1) * 4, a = Math.min(7, Math.floor(k)); return roof ? roof[a] + (roof[a + 1] - roof[a]) * (k - a) : -9; });
+  // сколько места в каждую сторону от sx на высоте y
+  const room = (sx, y, up, down) => {
+    const far = Math.max(Math.abs(y - up), Math.abs(y + down)); if (far >= lim) return 0; let half = Math.sqrt(lim * lim - far * far) - Math.abs(sx);
+    if (roof) for (let i = 0; i <= N; i++) if (shut[i] > y - up) half = Math.min(half, Math.abs(i / N * 2 - 1 - sx) - .02);
+    for (const [a, b, q] of stop) { const v = b < y - up ? y - up - b : b > y + down ? b - y - down : 0; if (v < q) half = Math.min(half, Math.abs(a - sx) - Math.sqrt(q * q - v * v)); }
+    return half;
+  };
+  const SX = roof || stop.length ? [0, -.06, .06, -.12, .12, -.2, .2, -.28, .28] : [0], MID = roof || stop.length ? [0, .06, .12, .18, .24, .3, .36, .42, .48] : [0];
+  const pack = (list, rooms, size) => { const rows = []; let k = 0; for (const h of rooms) { let row = list[k++]; if (row === undefined || wide(row) * size / 2 / R > h) return null; while (k < list.length && wide(row + " " + list[k]) * size / 2 / R <= h) row += " " + list[k++]; rows.push(row); } return k >= list.length ? rows : null; };
+  // узкая раскладка ровнее: из всех, что помещаются, берём ту, где строки ближе по длине и надпись ближе к середине
+  let best = null; const all = words.reduce((a, x) => a + wide(x) - .12, 0);
+  for (let size = 300; size > 16 && !best; size *= .95) {
+    const s = size / R, up = s * .4, down = s * .36;
+    for (let n = 1; n <= Math.min(7, words.length); n++) { if (all * s / 2 > n * lim) continue; for (const mid of MID) for (const sx of SX) {
+      const rooms = Array.from({ length: n }, (_, i) => room(sx, mid + (i - (n - 1) / 2) * s * .86, up, down)); if (Math.min(...rooms) <= 0) continue;
+      const a = pack(words, rooms, size), z = a || pack([...words].reverse(), [...rooms].reverse(), size); if (!z) continue;
+      // подтягиваем слова, чтобы последняя строка не висела одним словом
+      const rows = a ? z.map(r => r.split(" ")) : z.map(r => r.split(" ").reverse()).reverse(), len = r => wide(r.join(" "));
+      for (let t = 0; t < 6; t++) for (let i = 0; i < n - 1; i++) { const p = rows[i], q = rows[i + 1]; if (p.length > 1) { const p2 = p.slice(0, -1), q2 = [p[p.length - 1], ...q]; if (Math.max(len(p2), len(q2)) < Math.max(len(p), len(q)) && len(q2) * size / 2 / R <= rooms[i + 1]) { rows[i] = p2; rows[i + 1] = q2; } } }
+      if (n < words.length && rows.some(r => r.join(" ").length < 3)) continue; // одна буква в строке смотрится случайной
+      const ls = rows.map(len), cost = Math.abs(sx) * 1.5 + Math.abs(mid) * .4 + (Math.max(...ls) - Math.min(...ls)) * s * .25; if (!best || cost < best.cost) best = { size, rows: rows.map(r => r.join(" ")), mid, sx, cost };
+    } }
   }
-  const { size, rows, mid } = best || { size: 36, rows: [text], mid: .2 }; c.font = `${size}px "Marck Script", cursive`; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = c.lineCap = "round";
-  return k => { c.clearRect(0, 0, w, w); pipe(c, rows, size, R, R * (1 + mid), light, k); };
+  const { size, rows, mid, sx } = best || { size: 30, rows: [text], mid: .2, sx: 0 }; c.font = `${size}px "Marck Script", cursive`; c.textAlign = "center"; c.textBaseline = "middle"; c.lineJoin = c.lineCap = "round";
+  return k => { c.clearRect(0, 0, w, w); pipe(c, rows, size, R * (1 + sx), R * (1 + mid), light, k); };
 }
 // сами буквы: тень, контур, крем, блик; k от 0 до 1 — сколько уже написано
 function pipe(c, rows, size, x, y0, light, k) {
@@ -50,8 +70,8 @@ function pipe(c, rows, size, x, y0, light, k) {
 }
 // надпись сбоку: до трёх строк на полосе; plate — кремовая табличка, если под буквами узор
 function writeSide(c, w, h, text, light, plate) {
-  const words = text.split(/\s+/), W = w * (plate ? .62 : .94), Hh = plate ? Math.min(h * .76, w * .17) : h * .94; let best = null; c.font = '100px "Marck Script", cursive';
-  for (let n = 1; n <= Math.min(plate ? 2 : 3, words.length); n++) {
+  const words = text.split(/\s+/), long = text.length > 26, W = w * (plate ? long ? .72 : .62 : .94), Hh = plate ? Math.min(h * .8, w * (long ? .27 : .17)) : h * .94; let best = null; c.font = '100px "Marck Script", cursive';
+  for (let n = 1; n <= Math.min(plate && !long ? 2 : 3, words.length); n++) {
     const rows = [], left = [...words]; for (let r = n; r > 0; r--) { const goal = left.join(" ").length / r; let row = left.shift(); while (left.length >= r && (r === 1 || (row + " " + left[0]).length <= goal + 2)) row += " " + left.shift(); rows.push(row); }
     if (n > 1 && rows.some(x => x.length < 2)) continue;
     const wide = Math.max(...rows.map(x => c.measureText(x).width / 100)), size = Math.min(W / (wide + .1), Hh / (n * .86 + .2), h * .62); if (!best || size > best.size * 1.1) best = { rows, size, wide };
@@ -89,7 +109,7 @@ export function makerScene(h, d, fresh, hero) {
   // верх сбоку и верх сверху собираем одинаково: at — когда падает деталь
   let at = 2.75; const disc = 440 / 493, add = (key, side, up, len = .5) => { lid.add(...side); if (up.length) over.add(...up); falls.push({ key, at, len, side, up }); at += .3; };
   const face = K ? cut(1, "@u", ku, 0, -H(1, "@u") * .875 / 2, .875) : cut(1, "c" + d.coat, tm, 0, -H(1, "c" + d.coat) * disc / 2, disc); over.add(face);
-  if (K) { at = 2.95; add("top", [cut(0, "@t", km, K.at[0], top + K.at[1])], [], .6); }
+  if (K) { at = 2.95; add("top", [cut(0, "@t", km, K.at[0], top + K.at[1] + (d.text && !aside && K.at[1] > -10 ? 30 : 0))], [], .6); }
   if (has("d")) add("d", [cut(0, "d", sm, 0, TOP + 113 - H(0, "d"), .985)], [cut(1, "d", tm, 0, -H(1, "d") * .93 / 2, .93)]);
   const ring = d.cream ? "r" + d.cream : has("d") ? "b" + d.coat : null;
   if (ring) { const beads = ring[0] === "b", plain = beads || d.cream === 4, sy = beads ? 1 : 272 / H(0, ring); add("cream", [cut(0, ring, plain ? sm : sr, 0, beads ? -124 + H(0, "c" + d.coat) - H(0, ring) : TOP - 126, 1, sy)], [cut(1, ring, plain ? tm : tr, 0, -H(1, ring) * (beads ? disc : .94) / 2, beads ? disc : .94)]); }
@@ -103,7 +123,7 @@ export function makerScene(h, d, fresh, hero) {
     const g = mine(new THREE.PlaneGeometry(1, 1, 40, 1)), q = g.attributes.position; for (let i = 0; i < q.count; i++) { const w = q.getX(i) * 2 * a, x = r * Math.sin(w), y = q.getY(i) * high * .92 + sag * (1 - Math.cos(w)) - (K ? 0 : 6); q.setXYZ(i, x * U, y * U, bend(x * U)); }
     const im = mat(2); im.map = canvas; inkS = new THREE.Mesh(g, im); inkS.position.y = mid * U; inkS.renderOrder = order++; inkS.frustumCulled = false; lid.add(inkS);
   } else if (text) {
-    canvas = mine(h.canvasTex(1024, 1024, c => { draw = write(c, 1024, text, d.coat === 4 || has("d") || chocoTop, K ? (K.ring ? [] : [[0, -.72, .42], [.5, -.62, .34]]) : place.map(([x, y, s]) => [x * .82, -y * .84, s * .5]), K && K.ring || 1); })); const mk = n => { const m = mat(n + 2); m.map = canvas; return m; };
+    canvas = mine(h.canvasTex(1024, 1024, c => { draw = write(c, 1024, text, d.coat === 4 || has("d") || chocoTop, K ? [] : seq.map(({ k, p: [x, y, s] }) => { const [, , a, b] = A.top.p[k]; return [x * .82, -y * .84, Math.max(a, b) * ("sc".includes(k) ? Math.max(s, .72) : s) / 330 * .98]; }), K ? K.ring || (skin === "P" ? .9 : .94) : d.cream ? .9 : .95, K && !K.ring ? ROOF[skin] : null); })); const mk = n => { const m = mat(n + 2); m.map = canvas; return m; };
     const r = n => { const o = new THREE.Mesh(mine(new THREE.PlaneGeometry(1, 1, 16, 1)), mk(n)); o.renderOrder = order++; o.frustumCulled = false; return o; };
     inkS = r(0); inkS.scale.set(area[0] * 2 * U, area[1] * 2 * U, 1); inkS.position.set(0, top * U, bend(0)); lid.add(inkS); inkT = r(1); inkT.scale.set((K ? 430 : 330) * U, (K ? 430 : 330) * U, 1); over.add(inkT);
   }
