@@ -26,7 +26,9 @@
   };
   const store = { get(k) { try { return JSON.parse(localStorage.getItem("hadiya." + k)); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem("hadiya." + k, JSON.stringify(v)); } catch (e) { /* хранилище закрыто */ } } };
   const tgLang = tg && tg.initDataUnsafe && tg.initDataUnsafe.user && tg.initDataUnsafe.user.language_code;
-  let lang = Q.get("l") || store.get("lang") || (tgLang ? (tgLang === "ru" ? "ru" : "uz") : (navigator.language || "").startsWith("ru") ? "ru" : "uz");
+  // выбор на сайте помним, пока в боте не сменили язык
+  const from = Q.get("l") || "", mine = store.get("lang");
+  let lang = (mine && mine.from === from && mine.v) || from || (tgLang ? (tgLang === "ru" ? "ru" : "uz") : (navigator.language || "").startsWith("ru") ? "ru" : "uz");
   if (!T[lang]) lang = "ru";
   const t = k => T[lang][k], L = pair => pair[lang === "ru" ? 0 : 1], cap = s => s[0].toUpperCase() + s.slice(1);
 
@@ -182,7 +184,7 @@
     const x = b.dataset;
     if (b.id === "giftBtn") return openGift();
     buzz();
-    if (x.lang) { lang = x.lang; store.set("lang", lang); home(); }
+    if (x.lang) { lang = x.lang; store.set("lang", { v: lang, from }); home(); }
     else if (x.cat) { S.cat = x.cat; home(); const bar = app.querySelector(".cats"), on = [...bar.querySelectorAll("[data-cat]")].find(b => b.dataset.cat === S.cat); if (on) bar.scrollLeft = on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
       const y = bar.offsetTop - innerHeight * .55; if (scrollY > y) scrollTo({ top: Math.max(0, y), behavior: "smooth" }); }
     else if ("pick" in x) scrollTo({ top: app.querySelector(".cats").offsetTop, behavior: "smooth" });
